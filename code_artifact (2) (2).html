@@ -1,0 +1,2094 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>ながさくらべ</title>
+  <!-- Google Fonts: Klee One -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    /* =====================================================================
+       ベース・iPad誤操作防止・ノイズ除去スタイル
+    ===================================================================== */
+    :root {
+      --bg-color: #F2F4F7;
+      --surface-color: #FFFFFF;
+      --text-color: #1E293B;
+      --sub-text-color: #64748B;
+      --border-color: #CBD5E1;
+      --slot-bg: #E2E8F0;
+      --accent-blue: #2563EB;
+      --accent-red: #DC2626;
+      --accent-green: #16A34A;
+      --safe-margin: 54px; /* 画面端からの安全余白（40〜60px以上） */
+    }
+
+    body.theme-white {
+      --bg-color: #FFFFFF;
+      --surface-color: #F8FAFC;
+      --text-color: #0F172A;
+      --sub-text-color: #475569;
+      --border-color: #CBD5E1;
+      --slot-bg: #F1F5F9;
+    }
+
+    body.theme-black {
+      --bg-color: #1A1C1E;
+      --surface-color: #24272B;
+      --text-color: #E2E8F0;
+      --sub-text-color: #94A3B8;
+      --border-color: #475569;
+      --slot-bg: #2E3238;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Klee One', sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden; /* スクロール完全禁止 */
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      touch-action: manipulation; /* ダブルタップ拡大・ピンチ防止 */
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* 安全余白（Safe Area）コンテナ */
+    #app-container {
+      position: fixed;
+      inset: 0;
+      padding: var(--safe-margin);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    .screen {
+      display: none;
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+
+    .screen.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* =====================================================================
+       スタート画面
+    ===================================================================== */
+    #start-screen {
+      justify-content: center;
+      align-items: center;
+      gap: 36px;
+    }
+
+    .title-area {
+      text-align: center;
+    }
+
+    .app-title {
+      font-size: clamp(2.8rem, 6vw, 4.5rem);
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: var(--text-color);
+      margin-bottom: 12px;
+    }
+
+    .mode-badge {
+      display: inline-block;
+      padding: 6px 20px;
+      border-radius: 999px;
+      background-color: var(--surface-color);
+      border: 2px solid var(--border-color);
+      font-size: 1.2rem;
+      color: var(--sub-text-color);
+    }
+
+    .start-btn {
+      min-width: 280px;
+      min-height: 96px;
+      padding: 20px 48px;
+      font-size: 2.2rem;
+      font-weight: 600;
+      color: #FFFFFF;
+      background-color: var(--accent-blue);
+      border: none;
+      border-radius: 28px;
+      box-shadow: 0 6px 0 #1D4ED8;
+      cursor: pointer;
+      transition: transform 0.08s ease;
+    }
+
+    .start-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #1D4ED8;
+    }
+
+    /* 教員用設定ボタン（安全余白内の右下に控えめに配置・トリプルタップ専用） */
+    #settings-trigger {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 64px;
+      height: 64px;
+      border-radius: 18px;
+      background-color: var(--surface-color);
+      border: 2px solid var(--border-color);
+      color: var(--sub-text-color);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      opacity: 0.75;
+    }
+
+    #settings-trigger svg {
+      width: 30px;
+      height: 30px;
+    }
+
+    /* =====================================================================
+       プレイ画面（ヘッダー廃止・操作領域最大化）
+    ===================================================================== */
+    #play-screen {
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* 右上の極小ステータス＆誤操作防止ホームボタン */
+    .top-corner-controls {
+      position: absolute;
+      top: 0;
+      right: 0;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      z-index: 50;
+    }
+
+    .progress-pill {
+      padding: 6px 16px;
+      border-radius: 999px;
+      background-color: var(--surface-color);
+      border: 2px solid var(--border-color);
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--text-color);
+    }
+
+    .home-guard-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background-color: var(--surface-color);
+      border: 2px solid var(--border-color);
+      color: var(--sub-text-color);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      font-size: 1.1rem;
+    }
+
+    /* お題表示（文字＋色枠 / 色枠のみ / 文字のみ 切替対応） */
+    .prompt-banner {
+      margin-top: 4px;
+      padding: 10px 32px;
+      border-radius: 20px;
+      background-color: var(--surface-color);
+      border: 3px solid var(--border-color);
+      font-size: clamp(1.5rem, 3vw, 2.2rem);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      min-height: 68px;
+      z-index: 20;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .prompt-banner.hint-long {
+      border-color: var(--accent-blue);
+      border-width: 5px;
+    }
+
+    .prompt-banner.hint-short {
+      border-color: var(--accent-red);
+      border-width: 5px;
+    }
+
+    /* 色枠のみモード時の視覚インジケータ */
+    .prompt-banner.color-only-mode {
+      min-width: 240px;
+      padding: 12px 28px;
+    }
+
+    .color-only-bar {
+      display: none;
+      height: 18px;
+      border-radius: 999px;
+    }
+
+    .prompt-banner.color-only-mode .color-only-bar {
+      display: block;
+    }
+
+    .prompt-banner.color-only-mode.hint-long .color-only-bar {
+      width: 160px;
+      background-color: var(--accent-blue);
+    }
+
+    .prompt-banner.color-only-mode.hint-short .color-only-bar {
+      width: 72px;
+      background-color: var(--accent-red);
+    }
+
+    .speak-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 2px solid var(--border-color);
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* 学習ステージ（キャンバス・配置領域） */
+    #stage-area {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      margin-top: 16px;
+      border-radius: 24px;
+      background-color: var(--surface-color);
+      border: 2px solid var(--border-color);
+      overflow: hidden;
+    }
+
+    /* 基準線（赤い縦スタートライン） */
+    .baseline-guide {
+      position: absolute;
+      top: 16px;
+      bottom: 16px;
+      width: 5px;
+      background-color: #EF4444;
+      border-radius: 4px;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .baseline-flag {
+      position: absolute;
+      top: 12px;
+      transform: translateX(-50%);
+      background-color: #EF4444;
+      color: #FFFFFF;
+      font-size: 0.95rem;
+      font-weight: 600;
+      padding: 2px 10px;
+      border-radius: 8px;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    /* スロット（終点枠：ドラッグ先） */
+    .drop-slot {
+      position: absolute;
+      border: 3px dashed var(--border-color);
+      background-color: var(--slot-bg);
+      border-radius: 14px;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+      z-index: 4;
+    }
+
+    .drop-slot.highlight {
+      border-color: var(--accent-blue);
+      background-color: rgba(37, 99, 235, 0.12);
+    }
+
+    .drop-slot.filled {
+      border-style: solid;
+      border-color: var(--accent-green);
+      background-color: rgba(22, 163, 74, 0.08);
+    }
+
+    .slot-label {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: var(--sub-text-color);
+      pointer-events: none;
+    }
+
+    /* 比較対象オブジェクト（棒・色鉛筆・クレヨン・リボン） */
+    .length-item {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      touch-action: none;
+      z-index: 10;
+      transition: transform 0.12s ease;
+    }
+
+    .length-item.dragging {
+      z-index: 100 !important;
+      transition: none;
+      filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.22));
+    }
+
+    .length-item.locked {
+      cursor: default;
+    }
+
+    /* タップしやすい透明ヒット領域の拡張 */
+    .length-item::before {
+      content: '';
+      position: absolute;
+      inset: -14px -10px;
+    }
+
+    /* 控えめな不正解時の揺れ（不快感を抑えた微振動） */
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      75% { transform: translateX(8px); }
+    }
+
+    .shake {
+      animation: gentleShake 0.28s ease-in-out;
+    }
+
+    /* =====================================================================
+       正解フィードバック表示（精密SVG二重丸 ◎：黄金比・白縁取り・上品な浮き上がり）
+    ===================================================================== */
+    #feedback-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      justify-content: center;
+      align-items: center;
+      pointer-events: none;
+      z-index: 200;
+    }
+
+    #feedback-overlay.show {
+      display: flex;
+    }
+
+    .nijuumaru-container {
+      width: 210px;
+      height: 210px;
+      border-radius: 50%;
+      background-color: rgba(255, 255, 255, 0.90);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+      animation: nijuumaruFadeUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .nijuumaru-svg {
+      width: 168px;
+      height: 168px;
+      overflow: visible;
+      filter: drop-shadow(0 2px 6px rgba(211, 47, 47, 0.24));
+    }
+
+    @keyframes nijuumaruFadeUp {
+      0% {
+        opacity: 0;
+        transform: translateY(8px) scale(0.92);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    /* =====================================================================
+       全問クリア画面
+    ===================================================================== */
+    #result-screen {
+      justify-content: center;
+      align-items: center;
+      gap: 28px;
+      text-align: center;
+    }
+
+    .result-card {
+      background-color: var(--surface-color);
+      border: 3px solid var(--border-color);
+      border-radius: 28px;
+      padding: 36px 56px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .result-title {
+      font-size: 2.8rem;
+      font-weight: 600;
+      color: var(--accent-blue);
+    }
+
+    .result-score {
+      font-size: 2rem;
+      font-weight: 600;
+    }
+
+    /* =====================================================================
+       教員用設定画面（全画面・左右分割・上下スクロール対応）
+    ===================================================================== */
+    #settings-modal {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(15, 23, 42, 0.65);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      padding: 32px;
+      z-index: 500;
+    }
+
+    #settings-modal.open {
+      display: flex;
+    }
+
+    .settings-panel {
+      width: 100%;
+      max-width: 1060px;
+      height: 100%;
+      max-height: 740px;
+      background-color: #FFFFFF;
+      color: #1E293B;
+      border-radius: 24px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+    }
+
+    .settings-header {
+      padding: 16px 24px;
+      background-color: #F8FAFC;
+      border-bottom: 2px solid #E2E8F0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .settings-header h2 {
+      font-size: 1.5rem;
+      font-weight: 600;
+    }
+
+    .close-settings-btn {
+      padding: 10px 28px;
+      font-size: 1.2rem;
+      font-weight: 600;
+      background-color: #2563EB;
+      color: #FFFFFF;
+      border: none;
+      border-radius: 14px;
+      cursor: pointer;
+    }
+
+    /* 左右分割レイアウト */
+    .settings-body {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* 左側：スクロール可能な設定項目リスト */
+    .settings-form-scroll {
+      flex: 1.25;
+      padding: 20px 24px;
+      overflow-y: auto; /* 設定画面内は上下スクロール可能 */
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      border-right: 2px solid #E2E8F0;
+    }
+
+    .setting-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .setting-label {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: #334155;
+    }
+
+    .radio-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 8px;
+    }
+
+    .option-btn {
+      padding: 12px 10px;
+      font-size: 1.02rem;
+      font-weight: 600;
+      border: 2px solid #CBD5E1;
+      border-radius: 12px;
+      background-color: #F8FAFC;
+      color: #334155;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .option-btn.selected {
+      border-color: #2563EB;
+      background-color: #EFF6FF;
+      color: #1D4ED8;
+    }
+
+    /* 右側：リアルタイムプレビュー＆学習履歴 */
+    .settings-side-panel {
+      flex: 0.95;
+      padding: 20px;
+      background-color: #F8FAFC;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .preview-box {
+      width: 100%;
+      height: 195px;
+      border-radius: 16px;
+      border: 2px solid #CBD5E1;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-around;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .history-box {
+      flex: 1;
+      background-color: #FFFFFF;
+      border: 2px solid #E2E8F0;
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .history-list {
+      flex: 1;
+      overflow-y: auto;
+      font-size: 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 200px;
+    }
+
+    .history-item {
+      padding: 8px 10px;
+      background-color: #F1F5F9;
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .danger-btn {
+      padding: 10px 14px;
+      font-size: 0.98rem;
+      font-weight: 600;
+      color: #DC2626;
+      background-color: #FEF2F2;
+      border: 2px solid #FECACA;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    /* トースト通知（alert代替） */
+    #toast-msg {
+      position: fixed;
+      bottom: 70px;
+      left: 50%;
+      transform: translateX(-50%);
+      background-color: rgba(30, 41, 59, 0.92);
+      color: #FFFFFF;
+      padding: 10px 24px;
+      border-radius: 999px;
+      font-size: 1.1rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 900;
+    }
+
+    #toast-msg.visible {
+      opacity: 1;
+    }
+
+    @media (max-width: 768px) {
+      :root {
+        --safe-margin: 42px;
+      }
+      .settings-body {
+        flex-direction: column;
+      }
+      .settings-form-scroll {
+        border-right: none;
+        border-bottom: 2px solid #E2E8F0;
+      }
+    }
+  </style>
+</head>
+<body class="theme-gray">
+
+  <div id="app-container">
+    <!-- =================================================================
+         1. スタート画面
+    ================================================================== -->
+    <section id="start-screen" class="screen active">
+      <div class="title-area">
+        <h1 class="app-title">ながさくらべ</h1>
+        <div id="current-mode-display" class="mode-badge">はしを そろえて くらべよう（2ほん）</div>
+      </div>
+
+      <button id="start-btn" class="start-btn" type="button">スタート</button>
+
+      <!-- トリプルタップ専用の設定ボタン -->
+      <button id="settings-trigger" type="button" aria-label="設定（3回連続タップ）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </section>
+
+    <!-- =================================================================
+         2. 学習プレイ画面
+    ================================================================== -->
+    <section id="play-screen" class="screen">
+      <div class="top-corner-controls">
+        <div id="progress-text" class="progress-pill">1 / 5</div>
+        <button id="home-btn" class="home-guard-btn" type="button" title="3回タップでもどる">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+            <polyline points="9 22 9 12 15 12 15 22"></polyline>
+          </svg>
+        </button>
+      </div>
+
+      <div id="prompt-banner" class="prompt-banner">
+        <button id="speak-btn" class="speak-btn" type="button" aria-label="よみあげ">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          </svg>
+        </button>
+        <span id="prompt-text">ながい ほうを タッチしよう</span>
+        <span class="color-only-bar" aria-hidden="true"></span>
+      </div>
+
+      <div id="stage-area"></div>
+
+      <!-- 正解フィードバック：フォントに頼らない精密SVG二重丸（◎） -->
+      <div id="feedback-overlay" aria-live="polite" aria-label="せいかい">
+        <div class="nijuumaru-container">
+          <svg class="nijuumaru-svg" viewBox="0 0 120 120" role="img" aria-label="二重丸">
+            <!-- 背景が透けても視認性を保つための白の縁取りリング -->
+            <circle cx="60" cy="60" r="48" fill="none" stroke="#FFFFFF" stroke-width="15" />
+            <circle cx="60" cy="60" r="28" fill="none" stroke="#FFFFFF" stroke-width="14" />
+            <!-- 黄金比バランスのくっきりとした鮮やかな赤色の正円二重丸 -->
+            <circle cx="60" cy="60" r="48" fill="none" stroke="#D32F2F" stroke-width="10" />
+            <circle cx="60" cy="60" r="28" fill="none" stroke="#D32F2F" stroke-width="9" />
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         3. 全問クリア画面
+    ================================================================== -->
+    <section id="result-screen" class="screen">
+      <div class="result-card">
+        <div class="result-title">よく できました！</div>
+        <div id="result-summary" class="result-score">5もん クリア！</div>
+      </div>
+      <button id="back-to-start-btn" class="start-btn" type="button">はじめにもどる</button>
+    </section>
+  </div>
+
+  <!-- =================================================================
+       4. 教員用設定モーダル（左右分割・上下スクロール対応）
+  ================================================================== -->
+  <div id="settings-modal">
+    <div class="settings-panel">
+      <div class="settings-header">
+        <h2>教員用せってい（ながさくらべ）</h2>
+        <button id="close-settings-btn" class="close-settings-btn" type="button">ほぞんして とじる</button>
+      </div>
+
+      <div class="settings-body">
+        <!-- 左側：設定項目（上下スクロール可能） -->
+        <div class="settings-form-scroll">
+          <div class="setting-group">
+            <div class="setting-label">1. 学習モード（操作方法）</div>
+            <div class="radio-grid" data-key="mode">
+              <button type="button" class="option-btn" data-val="align">端をそろえてタッチ</button>
+              <button type="button" class="option-btn" data-val="directDrag">回答枠へ直接ドラッグ</button>
+              <button type="button" class="option-btn" data-val="tap">そのままタッチ比べ</button>
+              <button type="button" class="option-btn" data-val="order">ながい順並べ</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-label">2. 比べる本数</div>
+            <div class="radio-grid" data-key="itemCount">
+              <button type="button" class="option-btn" data-val="2">2ほん</button>
+              <button type="button" class="option-btn" data-val="3">3ほん</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-label">3. お題（くらべかた）</div>
+            <div class="radio-grid" data-key="targetType">
+              <button type="button" class="option-btn" data-val="long">ながいほう</button>
+              <button type="button" class="option-btn" data-val="short">みじかいほう</button>
+              <button type="button" class="option-btn" data-val="random">ランダム</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-label">4. お題の提示方法（ながい＝青枠 / みじかい＝赤枠）</div>
+            <div class="radio-grid" data-key="promptStyle">
+              <button type="button" class="option-btn" data-val="textAndColor">文字＋色枠</button>
+              <button type="button" class="option-btn" data-val="colorOnly">色枠のみ（非言語）</button>
+              <button type="button" class="option-btn" data-val="textOnly">文字のみ</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-label">5. スナップ吸着タイミング（ドラッグ操作時）</div>
+            <div class="radio-grid" data-key="snapTiming">
+              <button type="button" class="option-btn" data-val="auto">近づいたら自動吸着</button>
+              <button type="button" class="option-btn" data-val="release">指を離したら吸着</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-label">6. 長さの差の難易度</div>
+            <div class="radio-grid" data-key="diffLevel">
+              <button type="button" class="option-btn" data-val="easy">おおきい（わかりやすい）</button>
+              <button type="button" class="option-btn" data-val="hard">ちいさい（よく見よう）</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-label">7. モチーフ（イラスト）</div>
+            <div class="radio-grid" data-key="motif">
+              <button type="button" class="option-btn" data-val="pencil">いろえんぴつ</button>
+              <button type="button" class="option-btn" data-val="crayon">クレヨン</button>
+              <button type="button" class="option-btn" data-val="bar">シンプルぼう</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-label">8. 問題数（1セット）</div>
+            <div class="radio-grid" data-key="questionCount">
+              <button type="button" class="option-btn" data-val="3">3もん</button>
+              <button type="button" class="option-btn" data-val="5">5もん</button>
+              <button type="button" class="option-btn" data-val="10">10もん</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-label">9. 背景色（まぶしさ配慮）</div>
+            <div class="radio-grid" data-key="theme">
+              <button type="button" class="option-btn" data-val="gray">薄グレー（#F2F4F7）</button>
+              <button type="button" class="option-btn" data-val="white">白（#FFFFFF）</button>
+              <button type="button" class="option-btn" data-val="black">黒（#1A1C1E）</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-label">10. 効果音・不正解音</div>
+            <div class="radio-grid" data-key="sfx">
+              <button type="button" class="option-btn" data-val="click">ON（不正解: カチッ）</button>
+              <button type="button" class="option-btn" data-val="bubu">ON（不正解: ブブ）</button>
+              <button type="button" class="option-btn" data-val="off">OFF（消音）</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-label">11. 音声よみあげ（Web Speech API）</div>
+            <div class="radio-grid" data-key="tts">
+              <button type="button" class="option-btn" data-val="on">ON</button>
+              <button type="button" class="option-btn" data-val="off">OFF</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-label">12. 初期化</div>
+            <button id="reset-all-btn" class="danger-btn" type="button">せってい・りれきを すべて初期化する</button>
+          </div>
+        </div>
+
+        <!-- 右側：プレビュー＆学習履歴 -->
+        <div class="settings-side-panel">
+          <div>
+            <div class="setting-label" style="margin-bottom:6px;">画面プレビュー</div>
+            <div id="settings-preview" class="preview-box"></div>
+          </div>
+
+          <div class="history-box">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="setting-label">学習りれき（直近20件）</span>
+              <button id="clear-history-btn" class="danger-btn" type="button" style="padding:6px 10px; font-size:0.88rem;">りれき削除</button>
+            </div>
+            <div id="history-list" class="history-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast-msg"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =====================================================================
+         固有プレフィックス付き localStorage 管理
+      ===================================================================== */
+      const STORAGE_PREFIX = 'nagasakurabe_app_';
+      const SETTINGS_KEY = STORAGE_PREFIX + 'settings_v2';
+      const HISTORY_KEY = STORAGE_PREFIX + 'history_v2';
+
+      const DEFAULT_SETTINGS = {
+        mode: 'align',               // align | directDrag | tap | order
+        itemCount: '2',              // 2 | 3
+        targetType: 'long',          // long | short | random
+        promptStyle: 'textAndColor', // textAndColor | colorOnly | textOnly
+        snapTiming: 'auto',          // auto | release
+        diffLevel: 'easy',           // easy | hard
+        motif: 'pencil',             // pencil | crayon | bar
+        questionCount: '5',          // 3 | 5 | 10
+        theme: 'gray',               // gray | white | black
+        sfx: 'click',                // click | bubu | off
+        tts: 'on'                    // on | off
+      };
+
+      let settings = loadSettings();
+      let historyData = loadHistory();
+
+      function loadSettings() {
+        try {
+          const raw = localStorage.getItem(SETTINGS_KEY);
+          if (!raw) return { ...DEFAULT_SETTINGS };
+          return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+        } catch (e) {
+          return { ...DEFAULT_SETTINGS };
+        }
+      }
+
+      function saveSettings() {
+        try {
+          localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+        } catch (e) {
+          console.warn('Settings save failed', e);
+        }
+      }
+
+      function loadHistory() {
+        try {
+          const raw = localStorage.getItem(HISTORY_KEY);
+          return raw ? JSON.parse(raw) : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function addHistoryRecord(record) {
+        try {
+          historyData.unshift(record);
+          if (historyData.length > 20) historyData.length = 20;
+          localStorage.setItem(HISTORY_KEY, JSON.stringify(historyData));
+        } catch (e) {
+          console.warn('History save failed', e);
+        }
+      }
+
+      /* =====================================================================
+         iPad システム誤動作・ズーム・選択防止
+      ===================================================================== */
+      document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+      document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+      document.addEventListener('gestureend', (e) => e.preventDefault(), { passive: false });
+
+      let lastTouchEnd = 0;
+      document.addEventListener('touchend', (e) => {
+        const now = Date.now();
+        if (now - lastTouchEnd <= 300) {
+          e.preventDefault();
+        }
+        lastTouchEnd = now;
+      }, { passive: false });
+
+      /* =====================================================================
+         Web Audio API シンセサイザー（外部音声ファイル不使用）
+      ===================================================================== */
+      let audioCtx = null;
+
+      function unlockAudio() {
+        try {
+          if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioContextClass) {
+              audioCtx = new AudioContextClass();
+            }
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+        } catch (e) {
+          console.warn('Web Audio unlock failed', e);
+        }
+      }
+
+      function playTone(freq, startTime, duration, type = 'sine', gainVal = 0.25) {
+        if (!audioCtx || settings.sfx === 'off') return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, startTime);
+
+        gain.gain.setValueAtTime(0.001, startTime);
+        gain.gain.exponentialRampToValueAtTime(gainVal, startTime + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(startTime);
+        osc.stop(startTime + duration + 0.02);
+      }
+
+      // 通常正解「ピンポン」音
+      function playPingPong() {
+        unlockAudio();
+        if (!audioCtx || settings.sfx === 'off') return;
+        const now = audioCtx.currentTime;
+        playTone(659.25, now, 0.22, 'sine', 0.26);        // E5
+        playTone(523.25, now + 0.16, 0.36, 'sine', 0.26); // C5
+      }
+
+      // 吸着（スナップ）時の控えめな音
+      function playSnapSound() {
+        unlockAudio();
+        if (!audioCtx || settings.sfx === 'off') return;
+        const now = audioCtx.currentTime;
+        playTone(480, now, 0.06, 'triangle', 0.12);
+      }
+
+      // 不正解音（「カチッ」または「ブブ」切替可能）
+      function playMistakeSound() {
+        unlockAudio();
+        if (!audioCtx || settings.sfx === 'off') return;
+        const now = audioCtx.currentTime;
+        if (settings.sfx === 'bubu') {
+          playTone(150, now, 0.12, 'sawtooth', 0.18);
+          playTone(140, now + 0.15, 0.16, 'sawtooth', 0.18);
+        } else {
+          // 無機質な「カチッ」音（遊び誘発防止）
+          playTone(320, now, 0.045, 'triangle', 0.14);
+        }
+      }
+
+      // 最終問題クリア時の「ファンファーレ」
+      function playFanfare() {
+        unlockAudio();
+        if (!audioCtx || settings.sfx === 'off') return;
+        const now = audioCtx.currentTime;
+        const notes = [
+          { f: 523.25, t: 0.00, d: 0.14 }, // C5
+          { f: 659.25, t: 0.14, d: 0.14 }, // E5
+          { f: 783.99, t: 0.28, d: 0.14 }, // G5
+          { f: 1046.50, t: 0.44, d: 0.55 } // C6
+        ];
+        notes.forEach(n => playTone(n.f, now + n.t, n.d, 'triangle', 0.28));
+      }
+
+      /* =====================================================================
+         Web Speech API（音声読み上げ）
+      ===================================================================== */
+      function speakText(text) {
+        if (settings.tts !== 'on') return;
+        try {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.lang = 'ja-JP';
+            utter.rate = 0.95;
+            utter.pitch = 1.05;
+            window.speechSynthesis.speak(utter);
+          }
+        } catch (e) {
+          console.warn('TTS error', e);
+        }
+      }
+
+      /* =====================================================================
+         トースト通知
+      ===================================================================== */
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast-msg');
+        el.textContent = msg;
+        el.classList.add('visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.remove('visible');
+        }, 1800);
+      }
+
+      /* =====================================================================
+         トリプルタップ判定ヘルパー（500ms以内に3回連続タップ）
+      ===================================================================== */
+      function bindTripleTap(element, callback, hintText = null) {
+        let tapCount = 0;
+        let firstTapTime = 0;
+
+        element.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          const now = Date.now();
+          if (tapCount === 0 || now - firstTapTime > 500) {
+            tapCount = 1;
+            firstTapTime = now;
+            if (hintText) showToast(hintText);
+          } else {
+            tapCount++;
+            if (tapCount >= 3) {
+              tapCount = 0;
+              firstTapTime = 0;
+              callback();
+            }
+          }
+        });
+      }
+
+      /* =====================================================================
+         SVGグラフィック生成（えんぴつ・クレヨン・シンプル棒）
+      ===================================================================== */
+      const ITEM_PALETTE = [
+        { main: '#2563EB', sub: '#93C5FD', dark: '#1D4ED8' }, // 青
+        { main: '#EA580C', sub: '#FDBA74', dark: '#C2410C' }, // オレンジ
+        { main: '#16A34A', sub: '#86EFAC', dark: '#15803D' }  // 緑
+      ];
+
+      function createObjectSVG(motif, widthPx, heightPx, colorObj) {
+        const w = Math.max(52, Math.round(widthPx));
+        const h = Math.max(30, Math.round(heightPx));
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(svgNS, 'svg');
+        svg.setAttribute('width', w);
+        svg.setAttribute('height', h);
+        svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+        svg.style.display = 'block';
+        svg.style.pointerEvents = 'none';
+
+        if (motif === 'pencil') {
+          // えんぴつ風（左端は平らで基準線にピタッと揃う構造）
+          const tipLen = Math.min(34, w * 0.28);
+          const bodyW = w - tipLen;
+          const eraserW = Math.min(16, bodyW * 0.18);
+
+          const eraser = document.createElementNS(svgNS, 'rect');
+          eraser.setAttribute('x', 0);
+          eraser.setAttribute('y', 2);
+          eraser.setAttribute('width', eraserW);
+          eraser.setAttribute('height', h - 4);
+          eraser.setAttribute('rx', 4);
+          eraser.setAttribute('fill', '#F472B6');
+          svg.appendChild(eraser);
+
+          const body = document.createElementNS(svgNS, 'rect');
+          body.setAttribute('x', eraserW - 2);
+          body.setAttribute('y', 2);
+          body.setAttribute('width', bodyW - eraserW + 2);
+          body.setAttribute('height', h - 4);
+          body.setAttribute('fill', colorObj.main);
+          svg.appendChild(body);
+
+          const wood = document.createElementNS(svgNS, 'polygon');
+          wood.setAttribute('points', `${bodyW},2 ${w},${h / 2} ${bodyW},${h - 2}`);
+          wood.setAttribute('fill', '#FDE68A');
+          svg.appendChild(wood);
+
+          const leadX = bodyW + tipLen * 0.58;
+          const leadTopY = (h / 2) - ((h / 2 - 2) * 0.42);
+          const leadBotY = (h / 2) + ((h / 2 - 2) * 0.42);
+          const lead = document.createElementNS(svgNS, 'polygon');
+          lead.setAttribute('points', `${leadX},${leadTopY} ${w},${h / 2} ${leadX},${leadBotY}`);
+          lead.setAttribute('fill', colorObj.main);
+          svg.appendChild(lead);
+
+        } else if (motif === 'crayon') {
+          // クレヨン風（左端が真っ直ぐ・右端が台形の芯先）
+          const tipLen = Math.min(24, w * 0.22);
+          const bodyW = w - tipLen;
+
+          const body = document.createElementNS(svgNS, 'rect');
+          body.setAttribute('x', 0);
+          body.setAttribute('y', 2);
+          body.setAttribute('width', bodyW);
+          body.setAttribute('height', h - 4);
+          body.setAttribute('rx', 3);
+          body.setAttribute('fill', colorObj.main);
+          svg.appendChild(body);
+
+          // 巻き紙のシンプル帯2本
+          const band1 = document.createElementNS(svgNS, 'rect');
+          band1.setAttribute('x', Math.min(14, bodyW * 0.15));
+          band1.setAttribute('y', 2);
+          band1.setAttribute('width', 8);
+          band1.setAttribute('height', h - 4);
+          band1.setAttribute('fill', colorObj.dark);
+          svg.appendChild(band1);
+
+          const band2 = document.createElementNS(svgNS, 'rect');
+          band2.setAttribute('x', Math.max(26, bodyW - 22));
+          band2.setAttribute('y', 2);
+          band2.setAttribute('width', 8);
+          band2.setAttribute('height', h - 4);
+          band2.setAttribute('fill', colorObj.dark);
+          svg.appendChild(band2);
+
+          // 芯先（台形）
+          const tip = document.createElementNS(svgNS, 'polygon');
+          tip.setAttribute('points', `${bodyW},5 ${w},${h * 0.34} ${w},${h * 0.66} ${bodyW},${h - 5}`);
+          tip.setAttribute('fill', colorObj.main);
+          svg.appendChild(tip);
+
+        } else {
+          // シンプル棒
+          const rect = document.createElementNS(svgNS, 'rect');
+          rect.setAttribute('x', 0);
+          rect.setAttribute('y', 2);
+          rect.setAttribute('width', w);
+          rect.setAttribute('height', h - 4);
+          rect.setAttribute('rx', 8);
+          rect.setAttribute('fill', colorObj.main);
+          svg.appendChild(rect);
+        }
+
+        return svg;
+      }
+
+      /* =====================================================================
+         画面切り替え・状態管理（オブジェクト残留防止）
+      ===================================================================== */
+      const screens = {
+        start: document.getElementById('start-screen'),
+        play: document.getElementById('play-screen'),
+        result: document.getElementById('result-screen')
+      };
+
+      const stageArea = document.getElementById('stage-area');
+      const feedbackOverlay = document.getElementById('feedback-overlay');
+
+      let sessionState = {
+        active: false,
+        currentQuestion: 0,
+        totalQuestions: 5,
+        mistakesInSession: 0,
+        activePointerId: null, // マルチタッチ排他管理用
+        isTransitioning: false,
+        nextQuestionTimer: null
+      };
+
+      function clearStageCompletely() {
+        if (sessionState.nextQuestionTimer) {
+          clearTimeout(sessionState.nextQuestionTimer);
+          sessionState.nextQuestionTimer = null;
+        }
+        sessionState.activePointerId = null;
+        sessionState.isTransitioning = false;
+        feedbackOverlay.classList.remove('show');
+        stageArea.innerHTML = '';
+      }
+
+      function showScreen(name) {
+        clearStageCompletely();
+        Object.values(screens).forEach(s => s.classList.remove('active'));
+        screens[name].classList.add('active');
+      }
+
+      function applyThemeAndSummary() {
+        document.body.classList.remove('theme-gray', 'theme-white', 'theme-black');
+        document.body.classList.add('theme-' + settings.theme);
+
+        const modeNames = {
+          align: '端をそろえてタッチ',
+          directDrag: '回答枠へ直接ドラッグ',
+          tap: 'そのままタッチ比べ',
+          order: 'ながい順並べ'
+        };
+        document.getElementById('current-mode-display').textContent =
+          `${modeNames[settings.mode]}（${settings.itemCount}ほん） ／ ${settings.questionCount}もん`;
+      }
+
+      /* =====================================================================
+         問題生成＆インタラクション実装
+      ===================================================================== */
+      function startSession() {
+        unlockAudio();
+        sessionState.active = true;
+        sessionState.currentQuestion = 1;
+        sessionState.totalQuestions = parseInt(settings.questionCount, 10) || 5;
+        sessionState.mistakesInSession = 0;
+
+        showScreen('play');
+        requestAnimationFrame(() => {
+          renderQuestion();
+        });
+      }
+
+      function resolveTargetDirection() {
+        if (settings.targetType === 'long') return 'long';
+        if (settings.targetType === 'short') return 'short';
+        return Math.random() < 0.5 ? 'long' : 'short';
+      }
+
+      function generateLengths(count, maxAvailableW, diffLevel) {
+        const minW = Math.max(90, maxAvailableW * 0.24);
+        const maxW = Math.max(210, maxAvailableW * 0.88);
+        const step = diffLevel === 'easy'
+          ? (maxW - minW) / (count - 0.55)
+          : Math.max(26, (maxW - minW) / (count * 2.1));
+
+        const baseStart = diffLevel === 'easy'
+          ? minW
+          : minW + Math.random() * (maxW - minW - step * (count - 1));
+
+        const arr = [];
+        for (let i = 0; i < count; i++) {
+          arr.push(Math.round(baseStart + step * i));
+        }
+        return arr;
+      }
+
+      function shuffleArray(array) {
+        const copy = [...array];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      }
+
+      function applyPromptBanner(direction, promptStr) {
+        const promptBanner = document.getElementById('prompt-banner');
+        const promptTextEl = document.getElementById('prompt-text');
+
+        promptBanner.classList.remove('hint-long', 'hint-short', 'color-only-mode');
+
+        if (settings.promptStyle === 'textAndColor') {
+          promptBanner.classList.add(direction === 'long' ? 'hint-long' : 'hint-short');
+          promptTextEl.style.display = '';
+          promptTextEl.textContent = promptStr;
+        } else if (settings.promptStyle === 'colorOnly') {
+          promptBanner.classList.add('color-only-mode', direction === 'long' ? 'hint-long' : 'hint-short');
+          promptTextEl.style.display = 'none';
+          promptTextEl.textContent = promptStr;
+        } else {
+          // textOnly
+          promptTextEl.style.display = '';
+          promptTextEl.textContent = promptStr;
+        }
+      }
+
+      function renderQuestion() {
+        clearStageCompletely();
+
+        const qNum = sessionState.currentQuestion;
+        const total = sessionState.totalQuestions;
+        document.getElementById('progress-text').textContent = `${qNum} / ${total}`;
+
+        const direction = resolveTargetDirection();
+        const count = parseInt(settings.itemCount, 10) || 2;
+
+        const stageW = stageArea.clientWidth;
+        const stageH = stageArea.clientHeight;
+        const baselineX = Math.max(40, Math.round(stageW * 0.08));
+        const maxItemW = stageW - baselineX - 48;
+
+        const mode = settings.mode;
+
+        if (mode === 'align') {
+          const promptStr = direction === 'long'
+            ? 'あかい せんに そろえて、ながい ものを タッチしよう'
+            : 'あかい せんに そろえて、みじかい ものを タッチしよう';
+          applyPromptBanner(direction, promptStr);
+          speakText(promptStr);
+          renderAlignAndTapMode(count, direction, baselineX, maxItemW, stageW, stageH);
+
+        } else if (mode === 'directDrag') {
+          const promptStr = direction === 'long'
+            ? 'いちばん ながい ものを うえの わくへ いれよう'
+            : 'いちばん みじかい ものを うえの わくへ いれよう';
+          applyPromptBanner(direction, promptStr);
+          speakText(promptStr);
+          renderDirectDragToAnswerMode(count, direction, baselineX, maxItemW, stageW, stageH);
+
+        } else if (mode === 'tap') {
+          const promptStr = direction === 'long'
+            ? 'いちばん ながい ものを タッチしよう'
+            : 'いちばん みじかい ものを タッチしよう';
+          applyPromptBanner(direction, promptStr);
+          speakText(promptStr);
+          renderTapOnlyMode(count, direction, baselineX, maxItemW, stageH);
+
+        } else if (mode === 'order') {
+          const promptStr = direction === 'long'
+            ? 'うえから ながい じゅんに ならべよう'
+            : 'うえから みじかい じゅんに ならべよう';
+          applyPromptBanner(direction, promptStr);
+          speakText(promptStr);
+          renderOrderDragMode(count, direction, baselineX, maxItemW, stageW, stageH);
+        }
+      }
+
+      /* -------------------------------------------------------------------
+         モードA：端をそろえてタッチ（下部から上部基準線へドラッグ → タップ解答）
+      -------------------------------------------------------------------- */
+      function renderAlignAndTapMode(count, direction, baselineX, maxItemW, stageW, stageH) {
+        addBaseline(baselineX);
+
+        const lengths = generateLengths(count, maxItemW, settings.diffLevel);
+        const targetLen = direction === 'long' ? Math.max(...lengths) : Math.min(...lengths);
+        const shuffled = shuffleArray(lengths);
+        const colors = shuffleArray(ITEM_PALETTE);
+
+        const topAreaH = stageH * 0.56;
+        const slotStepY = topAreaH / (count + 0.4);
+        const itemH = Math.min(48, Math.max(32, Math.floor(slotStepY * 0.6)));
+
+        const slots = Array.from({ length: count }, (_, idx) => {
+          const sy = Math.round(22 + slotStepY * idx);
+          const slotEl = document.createElement('div');
+          slotEl.className = 'drop-slot';
+          slotEl.style.left = `${baselineX}px`;
+          slotEl.style.top = `${sy - 5}px`;
+          slotEl.style.width = `${maxItemW + 14}px`;
+          slotEl.style.height = `${itemH + 10}px`;
+          stageArea.appendChild(slotEl);
+          return { el: slotEl, x: baselineX, y: sy, occupied: false };
+        });
+
+        let alignedCount = 0;
+        const bottomStartY = topAreaH + 12;
+        const bottomStepY = (stageH - bottomStartY - 12) / count;
+
+        shuffled.forEach((len, idx) => {
+          const isCorrect = len === targetLen;
+          const initY = Math.round(bottomStartY + bottomStepY * idx + (bottomStepY - itemH) / 2);
+          const maxInitX = Math.max(baselineX + 36, stageW - len - 28);
+          const initX = Math.round(baselineX + 28 + Math.random() * Math.max(10, maxInitX - baselineX - 28));
+
+          const itemEl = document.createElement('div');
+          itemEl.className = 'length-item';
+          itemEl.style.left = `${initX}px`;
+          itemEl.style.top = `${initY}px`;
+          itemEl.appendChild(createObjectSVG(settings.motif, len, itemH, colors[idx % colors.length]));
+
+          let isAligned = false;
+          let dragOffsetX = 0;
+          let dragOffsetY = 0;
+
+          const snapToSlot = (slot, pointerId) => {
+            isAligned = true;
+            slot.occupied = true;
+            slot.el.classList.remove('highlight');
+            slot.el.classList.add('filled');
+            itemEl.style.left = `${slot.x}px`;
+            itemEl.style.top = `${slot.y}px`;
+            itemEl.classList.remove('dragging');
+            releasePointerSafe(itemEl, pointerId);
+            sessionState.activePointerId = null;
+            alignedCount++;
+            playSnapSound();
+          };
+
+          itemEl.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            if (sessionState.isTransitioning) return;
+
+            // 全本が基準線に揃ったらタップで解答
+            if (alignedCount >= count && isAligned) {
+              if (isCorrect) {
+                itemEl.classList.add('locked');
+                handleQuestionSuccess();
+              } else {
+                sessionState.mistakesInSession++;
+                playMistakeSound();
+                triggerShake(itemEl);
+              }
+              return;
+            }
+
+            if (isAligned) return;
+            if (sessionState.activePointerId !== null) return;
+
+            sessionState.activePointerId = e.pointerId;
+            itemEl.setPointerCapture(e.pointerId);
+            itemEl.classList.add('dragging');
+
+            const rect = itemEl.getBoundingClientRect();
+            dragOffsetX = e.clientX - rect.left;
+            dragOffsetY = e.clientY - rect.top;
+          });
+
+          itemEl.addEventListener('pointermove', (e) => {
+            if (e.pointerId !== sessionState.activePointerId || isAligned) return;
+            const stageRect = stageArea.getBoundingClientRect();
+            let nx = e.clientX - stageRect.left - dragOffsetX;
+            let ny = e.clientY - stageRect.top - dragOffsetY;
+
+            nx = Math.max(8, Math.min(stageW - len - 8, nx));
+            ny = Math.max(8, Math.min(stageH - itemH - 8, ny));
+
+            itemEl.style.left = `${nx}px`;
+            itemEl.style.top = `${ny}px`;
+
+            const nearSlot = slots.find(s => !s.occupied && Math.abs(nx - baselineX) < 55 && Math.abs(ny - s.y) < slotStepY * 0.5);
+            slots.forEach(s => s.el.classList.toggle('highlight', s === nearSlot));
+
+            if (settings.snapTiming === 'auto' && nearSlot && Math.abs(nx - baselineX) < 42) {
+              snapToSlot(nearSlot, e.pointerId);
+            }
+          });
+
+          const endDrag = (e) => {
+            if (e.pointerId !== sessionState.activePointerId) return;
+            itemEl.classList.remove('dragging');
+            releasePointerSafe(itemEl, e.pointerId);
+            sessionState.activePointerId = null;
+
+            if (isAligned) return;
+
+            const curX = parseFloat(itemEl.style.left);
+            const curY = parseFloat(itemEl.style.top);
+            slots.forEach(s => s.el.classList.remove('highlight'));
+
+            const nearSlot = slots.find(s => !s.occupied && Math.abs(curX - baselineX) < 65 && Math.abs(curY - s.y) < slotStepY * 0.55);
+            if (nearSlot) {
+              snapToSlot(nearSlot, e.pointerId);
+            } else {
+              itemEl.style.left = `${initX}px`;
+              itemEl.style.top = `${initY}px`;
+            }
+          };
+
+          itemEl.addEventListener('pointerup', endDrag);
+          itemEl.addEventListener('pointercancel', endDrag);
+          stageArea.appendChild(itemEl);
+        });
+      }
+
+      /* -------------------------------------------------------------------
+         モードB：対象を直接回答枠へドラッグするモード
+      -------------------------------------------------------------------- */
+      function renderDirectDragToAnswerMode(count, direction, baselineX, maxItemW, stageW, stageH) {
+        addBaseline(baselineX);
+
+        const lengths = generateLengths(count, maxItemW, settings.diffLevel);
+        const targetLen = direction === 'long' ? Math.max(...lengths) : Math.min(...lengths);
+        const shuffled = shuffleArray(lengths);
+        const colors = shuffleArray(ITEM_PALETTE);
+
+        const itemH = Math.min(50, Math.max(34, Math.floor(stageH * 0.12)));
+        const answerY = Math.round(stageH * 0.18 - itemH / 2);
+
+        const answerSlot = document.createElement('div');
+        answerSlot.className = 'drop-slot';
+        answerSlot.style.left = `${baselineX}px`;
+        answerSlot.style.top = `${answerY - 8}px`;
+        answerSlot.style.width = `${maxItemW + 16}px`;
+        answerSlot.style.height = `${itemH + 16}px`;
+        answerSlot.style.borderColor = direction === 'long' ? 'var(--accent-blue)' : 'var(--accent-red)';
+
+        const lbl = document.createElement('span');
+        lbl.className = 'slot-label';
+        lbl.textContent = direction === 'long' ? 'ながい ものを ここへ' : 'みじかい ものを ここへ';
+        answerSlot.appendChild(lbl);
+        stageArea.appendChild(answerSlot);
+
+        const bottomStartY = stageH * 0.38;
+        const bottomStepY = (stageH - bottomStartY - 16) / count;
+
+        shuffled.forEach((len, idx) => {
+          const isCorrect = len === targetLen;
+          const initY = Math.round(bottomStartY + bottomStepY * idx + (bottomStepY - itemH) / 2);
+          const initX = baselineX;
+
+          const itemEl = document.createElement('div');
+          itemEl.className = 'length-item';
+          itemEl.style.left = `${initX}px`;
+          itemEl.style.top = `${initY}px`;
+          itemEl.appendChild(createObjectSVG(settings.motif, len, itemH, colors[idx % colors.length]));
+
+          let dragOffsetX = 0;
+          let dragOffsetY = 0;
+
+          const acceptAnswer = (pointerId) => {
+            answerSlot.classList.remove('highlight');
+            answerSlot.classList.add('filled');
+            itemEl.style.left = `${baselineX}px`;
+            itemEl.style.top = `${answerY}px`;
+            itemEl.classList.remove('dragging');
+            itemEl.classList.add('locked');
+            releasePointerSafe(itemEl, pointerId);
+            sessionState.activePointerId = null;
+            handleQuestionSuccess();
+          };
+
+          itemEl.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            if (sessionState.isTransitioning || sessionState.activePointerId !== null) return;
+            sessionState.activePointerId = e.pointerId;
+            itemEl.setPointerCapture(e.pointerId);
+            itemEl.classList.add('dragging');
+
+            const rect = itemEl.getBoundingClientRect();
+            dragOffsetX = e.clientX - rect.left;
+            dragOffsetY = e.clientY - rect.top;
+          });
+
+          itemEl.addEventListener('pointermove', (e) => {
+            if (e.pointerId !== sessionState.activePointerId) return;
+            const stageRect = stageArea.getBoundingClientRect();
+            let nx = e.clientX - stageRect.left - dragOffsetX;
+            let ny = e.clientY - stageRect.top - dragOffsetY;
+
+            nx = Math.max(8, Math.min(stageW - len - 8, nx));
+            ny = Math.max(8, Math.min(stageH - itemH - 8, ny));
+
+            itemEl.style.left = `${nx}px`;
+            itemEl.style.top = `${ny}px`;
+
+            const inZone = Math.abs(ny - answerY) < 55;
+            answerSlot.classList.toggle('highlight', inZone);
+
+            if (settings.snapTiming === 'auto' && inZone && isCorrect) {
+              acceptAnswer(e.pointerId);
+            }
+          });
+
+          const endDrag = (e) => {
+            if (e.pointerId !== sessionState.activePointerId) return;
+            itemEl.classList.remove('dragging');
+            releasePointerSafe(itemEl, e.pointerId);
+            sessionState.activePointerId = null;
+            answerSlot.classList.remove('highlight');
+
+            const curY = parseFloat(itemEl.style.top);
+            if (Math.abs(curY - answerY) < 65) {
+              if (isCorrect) {
+                acceptAnswer(e.pointerId);
+              } else {
+                sessionState.mistakesInSession++;
+                playMistakeSound();
+                itemEl.style.left = `${initX}px`;
+                itemEl.style.top = `${initY}px`;
+                triggerShake(itemEl);
+              }
+            } else {
+              itemEl.style.left = `${initX}px`;
+              itemEl.style.top = `${initY}px`;
+            }
+          };
+
+          itemEl.addEventListener('pointerup', endDrag);
+          itemEl.addEventListener('pointercancel', endDrag);
+          stageArea.appendChild(itemEl);
+        });
+      }
+
+      /* -------------------------------------------------------------------
+         モードC：そのままタッチ比べ（左揃え済み・タップで即答）
+      -------------------------------------------------------------------- */
+      function renderTapOnlyMode(count, direction, baselineX, maxItemW, stageH) {
+        addBaseline(baselineX);
+
+        const lengths = generateLengths(count, maxItemW, settings.diffLevel);
+        const targetLen = direction === 'long' ? Math.max(...lengths) : Math.min(...lengths);
+        const shuffled = shuffleArray(lengths);
+        const colors = shuffleArray(ITEM_PALETTE);
+
+        const rowGap = stageH / (count + 1);
+        const itemH = Math.min(54, Math.max(36, Math.floor(rowGap * 0.45)));
+
+        shuffled.forEach((len, idx) => {
+          const isCorrect = len === targetLen;
+          const y = Math.round(rowGap * (idx + 1) - itemH / 2);
+
+          const itemEl = document.createElement('div');
+          itemEl.className = 'length-item';
+          itemEl.style.left = `${baselineX}px`;
+          itemEl.style.top = `${y}px`;
+          itemEl.appendChild(createObjectSVG(settings.motif, len, itemH, colors[idx % colors.length]));
+
+          itemEl.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            if (sessionState.isTransitioning) return;
+
+            if (isCorrect) {
+              itemEl.classList.add('locked');
+              handleQuestionSuccess();
+            } else {
+              sessionState.mistakesInSession++;
+              playMistakeSound();
+              triggerShake(itemEl);
+            }
+          });
+
+          stageArea.appendChild(itemEl);
+        });
+      }
+
+      /* -------------------------------------------------------------------
+         モードD：ながい順／みじかい順にドラッグ並べ
+      -------------------------------------------------------------------- */
+      function renderOrderDragMode(count, direction, baselineX, maxItemW, stageW, stageH) {
+        addBaseline(baselineX);
+
+        const lengths = generateLengths(count, maxItemW, settings.diffLevel);
+        const expectedOrder = direction === 'long'
+          ? [...lengths].sort((a, b) => b - a)
+          : [...lengths].sort((a, b) => a - b);
+
+        const shuffled = shuffleArray(lengths);
+        const colors = shuffleArray(ITEM_PALETTE);
+
+        const topAreaH = stageH * 0.56;
+        const slotStepY = topAreaH / (count + 0.4);
+        const itemH = Math.min(46, Math.max(30, Math.floor(slotStepY * 0.6)));
+
+        const slots = expectedOrder.map((expectedLen, idx) => {
+          const sy = Math.round(22 + slotStepY * idx);
+          const slotEl = document.createElement('div');
+          slotEl.className = 'drop-slot';
+          slotEl.style.left = `${baselineX}px`;
+          slotEl.style.top = `${sy - 4}px`;
+          slotEl.style.width = `${maxItemW + 12}px`;
+          slotEl.style.height = `${itemH + 8}px`;
+
+          if (idx === 0) {
+            const lbl = document.createElement('span');
+            lbl.className = 'slot-label';
+            lbl.textContent = direction === 'long' ? 'いちばん ながい' : 'いちばん みじかい';
+            slotEl.appendChild(lbl);
+          }
+
+          stageArea.appendChild(slotEl);
+          return { el: slotEl, x: baselineX, y: sy, expectedLen, filled: false };
+        });
+
+        let completedSlots = 0;
+        const bottomStartY = topAreaH + 14;
+        const bottomStepY = (stageH - bottomStartY - 12) / count;
+
+        shuffled.forEach((len, idx) => {
+          const initY = Math.round(bottomStartY + bottomStepY * idx + (bottomStepY - itemH) / 2);
+          const maxInitX = Math.max(baselineX + 30, stageW - len - 24);
+          const initX = Math.round(baselineX + 24 + Math.random() * Math.max(10, maxInitX - baselineX - 24));
+
+          const itemEl = document.createElement('div');
+          itemEl.className = 'length-item';
+          itemEl.style.left = `${initX}px`;
+          itemEl.style.top = `${initY}px`;
+          itemEl.appendChild(createObjectSVG(settings.motif, len, itemH, colors[idx % colors.length]));
+
+          let locked = false;
+          let dragOffsetX = 0;
+          let dragOffsetY = 0;
+
+          const lockIntoSlot = (slot, pointerId) => {
+            locked = true;
+            slot.filled = true;
+            slot.el.classList.remove('highlight');
+            slot.el.classList.add('filled');
+            itemEl.classList.remove('dragging');
+            itemEl.classList.add('locked');
+            itemEl.style.left = `${slot.x}px`;
+            itemEl.style.top = `${slot.y}px`;
+            releasePointerSafe(itemEl, pointerId);
+            sessionState.activePointerId = null;
+            playSnapSound();
+
+            completedSlots++;
+            if (completedSlots >= count) {
+              handleQuestionSuccess();
+            }
+          };
+
+          itemEl.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            if (locked || sessionState.isTransitioning || sessionState.activePointerId !== null) return;
+            sessionState.activePointerId = e.pointerId;
+            itemEl.setPointerCapture(e.pointerId);
+            itemEl.classList.add('dragging');
+
+            const rect = itemEl.getBoundingClientRect();
+            dragOffsetX = e.clientX - rect.left;
+            dragOffsetY = e.clientY - rect.top;
+          });
+
+          itemEl.addEventListener('pointermove', (e) => {
+            if (e.pointerId !== sessionState.activePointerId || locked) return;
+            const stageRect = stageArea.getBoundingClientRect();
+            let nx = e.clientX - stageRect.left - dragOffsetX;
+            let ny = e.clientY - stageRect.top - dragOffsetY;
+
+            nx = Math.max(6, Math.min(stageW - len - 6, nx));
+            ny = Math.max(6, Math.min(stageH - itemH - 6, ny));
+
+            itemEl.style.left = `${nx}px`;
+            itemEl.style.top = `${ny}px`;
+
+            let matchedSlot = null;
+            slots.forEach(s => {
+              const hit = !s.filled && Math.abs(nx - s.x) < 60 && Math.abs(ny - s.y) < slotStepY * 0.45;
+              s.el.classList.toggle('highlight', hit);
+              if (hit) matchedSlot = s;
+            });
+
+            if (settings.snapTiming === 'auto' && matchedSlot && matchedSlot.expectedLen === len && Math.abs(nx - matchedSlot.x) < 42) {
+              lockIntoSlot(matchedSlot, e.pointerId);
+            }
+          });
+
+          const finishDrag = (e) => {
+            if (e.pointerId !== sessionState.activePointerId) return;
+            itemEl.classList.remove('dragging');
+            releasePointerSafe(itemEl, e.pointerId);
+            sessionState.activePointerId = null;
+
+            if (locked) return;
+
+            const curX = parseFloat(itemEl.style.left);
+            const curY = parseFloat(itemEl.style.top);
+            slots.forEach(s => s.el.classList.remove('highlight'));
+
+            let matchedSlot = null;
+            let minDist = Infinity;
+            slots.forEach(s => {
+              if (s.filled) return;
+              const dy = Math.abs(curY - s.y);
+              if (Math.abs(curX - s.x) < 75 && dy < slotStepY * 0.55 && dy < minDist) {
+                minDist = dy;
+                matchedSlot = s;
+              }
+            });
+
+            if (matchedSlot) {
+              if (matchedSlot.expectedLen === len) {
+                lockIntoSlot(matchedSlot, e.pointerId);
+              } else {
+                sessionState.mistakesInSession++;
+                playMistakeSound();
+                itemEl.style.left = `${initX}px`;
+                itemEl.style.top = `${initY}px`;
+                triggerShake(itemEl);
+              }
+            } else {
+              itemEl.style.left = `${initX}px`;
+              itemEl.style.top = `${initY}px`;
+            }
+          };
+
+          itemEl.addEventListener('pointerup', finishDrag);
+          itemEl.addEventListener('pointercancel', finishDrag);
+          stageArea.appendChild(itemEl);
+        });
+      }
+
+      function addBaseline(baselineX) {
+        const line = document.createElement('div');
+        line.className = 'baseline-guide';
+        line.style.left = `${baselineX}px`;
+        stageArea.appendChild(line);
+
+        const flag = document.createElement('div');
+        flag.className = 'baseline-flag';
+        flag.style.left = `${baselineX + 2}px`;
+        flag.textContent = 'はし';
+        stageArea.appendChild(flag);
+      }
+
+      function triggerShake(el) {
+        el.classList.remove('shake');
+        void el.offsetWidth;
+        el.classList.add('shake');
+      }
+
+      function releasePointerSafe(el, pointerId) {
+        try {
+          if (el.hasPointerCapture && el.hasPointerCapture(pointerId)) {
+            el.releasePointerCapture(pointerId);
+          }
+        } catch (e) {
+          // ignore
+        }
+      }
+
+      /* =====================================================================
+         問題正解・セット完了処理
+      ===================================================================== */
+      function handleQuestionSuccess() {
+        if (sessionState.isTransitioning) return;
+        sessionState.isTransitioning = true;
+
+        const isLast = sessionState.currentQuestion >= sessionState.totalQuestions;
+        feedbackOverlay.classList.add('show');
+
+        if (isLast) {
+          playFanfare();
+        } else {
+          playPingPong();
+        }
+
+        sessionState.nextQuestionTimer = setTimeout(() => {
+          feedbackOverlay.classList.remove('show');
+          if (isLast) {
+            finishSession();
+          } else {
+            sessionState.currentQuestion++;
+            renderQuestion();
+          }
+        }, isLast ? 1300 : 950);
+      }
+
+      function finishSession() {
+        const total = sessionState.totalQuestions;
+        const mistakes = sessionState.mistakesInSession;
+
+        const now = new Date();
+        const dateStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        const modeShort = {
+          align: '端そろえ',
+          directDrag: '直接枠入',
+          tap: 'タッチ比',
+          order: '順番並べ'
+        }[settings.mode] || settings.mode;
+
+        addHistoryRecord({
+          date: dateStr,
+          mode: `${modeShort}(${settings.itemCount}本)`,
+          total,
+          mistakes
+        });
+
+        document.getElementById('result-summary').textContent =
+          `${total}もん クリア！（まちがい ${mistakes}かい）`;
+        speakText('よく できました！');
+        showScreen('result');
+      }
+
+      /* =====================================================================
+         教員用設定モーダルの制御＆リアルタイムプレビュー
+      ===================================================================== */
+      const settingsModal = document.getElementById('settings-modal');
+
+      function openSettingsModal() {
+        syncSettingsUI();
+        renderSettingsPreview();
+        renderHistoryList();
+        settingsModal.classList.add('open');
+      }
+
+      function closeSettingsModal() {
+        saveSettings();
+        applyThemeAndSummary();
+        settingsModal.classList.remove('open');
+      }
+
+      function syncSettingsUI() {
+        document.querySelectorAll('.radio-grid').forEach(grid => {
+          const key = grid.dataset.key;
+          const currentVal = settings[key];
+          grid.querySelectorAll('.option-btn').forEach(btn => {
+            btn.classList.toggle('selected', btn.dataset.val === currentVal);
+          });
+        });
+      }
+
+      function renderSettingsPreview() {
+        const previewBox = document.getElementById('settings-preview');
+        const bgMap = { gray: '#F2F4F7', white: '#FFFFFF', black: '#1A1C1E' };
+        previewBox.style.backgroundColor = bgMap[settings.theme] || '#F2F4F7';
+        previewBox.innerHTML = '';
+
+        // プレビュー上部にミニお題枠を表示
+        const miniPrompt = document.createElement('div');
+        miniPrompt.style.alignSelf = 'center';
+        miniPrompt.style.padding = '3px 16px';
+        miniPrompt.style.borderRadius = '10px';
+        miniPrompt.style.fontSize = '0.85rem';
+        miniPrompt.style.fontWeight = '600';
+        miniPrompt.style.backgroundColor = settings.theme === 'black' ? '#24272B' : '#FFFFFF';
+        miniPrompt.style.color = settings.theme === 'black' ? '#E2E8F0' : '#1E293B';
+        miniPrompt.style.border = settings.promptStyle === 'textOnly'
+          ? '2px solid #CBD5E1'
+          : '3px solid #2563EB';
+        miniPrompt.textContent = settings.promptStyle === 'colorOnly' ? '━━━━━' : 'ながい ほう';
+        previewBox.appendChild(miniPrompt);
+
+        const count = parseInt(settings.itemCount, 10) || 2;
+        const widths = settings.diffLevel === 'easy'
+          ? [230, 115, 175]
+          : [215, 188, 160];
+
+        for (let i = 0; i < count; i++) {
+          const row = document.createElement('div');
+          row.style.paddingLeft = settings.mode === 'align'
+            ? `${16 + i * 22}px`
+            : '12px';
+          row.appendChild(createObjectSVG(settings.motif, widths[i], 26, ITEM_PALETTE[i % ITEM_PALETTE.length]));
+          previewBox.appendChild(row);
+        }
+      }
+
+      function renderHistoryList() {
+        const listEl = document.getElementById('history-list');
+        listEl.innerHTML = '';
+        if (historyData.length === 0) {
+          listEl.innerHTML = '<div style="color:#64748B; padding:8px;">まだ りれきは ありません</div>';
+          return;
+        }
+        historyData.forEach(item => {
+          const div = document.createElement('div');
+          div.className = 'history-item';
+          div.innerHTML = `<span>${item.date} 【${item.mode}】</span><strong>${item.total}問 / 誤答${item.mistakes}</strong>`;
+          listEl.appendChild(div);
+        });
+      }
+
+      document.querySelectorAll('.radio-grid').forEach(grid => {
+        const key = grid.dataset.key;
+        grid.addEventListener('pointerdown', (e) => {
+          const btn = e.target.closest('.option-btn');
+          if (!btn) return;
+          settings[key] = btn.dataset.val;
+          syncSettingsUI();
+          renderSettingsPreview();
+        });
+      });
+
+      document.getElementById('clear-history-btn').addEventListener('pointerdown', () => {
+        historyData = [];
+        localStorage.removeItem(HISTORY_KEY);
+        renderHistoryList();
+        showToast('学習りれきを 削除しました');
+      });
+
+      document.getElementById('reset-all-btn').addEventListener('pointerdown', () => {
+        settings = { ...DEFAULT_SETTINGS };
+        historyData = [];
+        localStorage.removeItem(SETTINGS_KEY);
+        localStorage.removeItem(HISTORY_KEY);
+        syncSettingsUI();
+        renderSettingsPreview();
+        renderHistoryList();
+        applyThemeAndSummary();
+        showToast('すべて 初期化しました');
+      });
+
+      document.getElementById('close-settings-btn').addEventListener('pointerdown', closeSettingsModal);
+
+      /* =====================================================================
+         メインボタン・トリプルタップイベント登録
+      ===================================================================== */
+      document.getElementById('start-btn').addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        startSession();
+      });
+
+      document.getElementById('back-to-start-btn').addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        showScreen('start');
+      });
+
+      document.getElementById('speak-btn').addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        const text = document.getElementById('prompt-text').textContent;
+        speakText(text);
+      });
+
+      // 設定画面は500ms以内のトリプルタップで開く
+      bindTripleTap(
+        document.getElementById('settings-trigger'),
+        openSettingsModal
+      );
+
+      // プレイ中のホームボタンも誤爆防止のため3回タップで戻る
+      bindTripleTap(
+        document.getElementById('home-btn'),
+        () => showScreen('start'),
+        'もどるには 3かい タップしてね'
+      );
+
+      // 画面リサイズ・回転時の再描画対応
+      let resizeTimer = null;
+      window.addEventListener('resize', () => {
+        if (!screens.play.classList.contains('active')) return;
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+          renderQuestion();
+        }, 200);
+      });
+
+      // 初期化
+      applyThemeAndSummary();
+    })();
+  </script>
+</body>
+</html>
